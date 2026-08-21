@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP Insight — Network Intelligence & Threat Analysis</title>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet.js Map Styles -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* ============================================
+           DESIGN SYSTEM — CSS Custom Properties
+           ============================================ */
+        :root {
+            --bg-canvas: #06090c;
+            --bg-card: rgba(17, 22, 27, 0.75);
+            --bg-card-solid: #11161B;
+            --bg-card-hover: #161C23;
+            --accent-orange: #FF5C35;
+            --accent-orange-hover: #FF7B5A;
+            --accent-cyan: #00F5D4;
+            --accent-purple: #A78BFA;
+            --border-color: rgba(255, 255, 255, 0.06);
+            --text-primary: #F1F5F9;
+            --text-secondary: #8B949E;
+            --text-cyan-dim: rgba(0, 245, 212, 0.12);
+            --glass-blur: 16px;
+            --card-radius: 16px;
+        }
+
+        /* Light Mode */
+        body.light-mode {
+            --bg-canvas: #F0F4F8;
+            --bg-card: rgba(255, 255, 255, 0.8);
+            --bg-card-solid: #FFFFFF;
+            --bg-card-hover: #F1F5F9;
+            --border-color: rgba(0, 0, 0, 0.08);
+            --text-primary: #0F172A;
+            --text-secondary: #475569;
+            --text-cyan-dim: rgba(14, 116, 144, 0.08);
+            --accent-cyan: #0891B2;
+        }
+
+        /* ============================================
+           BASE STYLES
+           ============================================ */
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Animated background canvas */
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(255, 92, 53, 0.045) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(0, 245, 212, 0.035) 0%, transparent 45%),
+                radial-gradient(circle at 60% 30%, rgba(167, 139, 250, 0.02) 0%, transparent 40%);
+            animation: bgDrift 20s ease-in-out infinite alternate;
+        }
+        body.light-mode .bg-pattern {
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(255, 92, 53, 0.04) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(8, 145, 178, 0.04) 0%, transparent 45%),
+                radial-gradient(circle at 60% 30%, rgba(167, 139, 250, 0.02) 0%, transparent 40%);
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+        body.light-mode .grid-overlay {
+            background-image:
+                linear-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+        }
+
+        @keyframes bgDrift {
+            0% { transform: scale(1) translate(0, 0); }
+            100% { transform: scale(1.05) translate(-15px, -10px); }
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* ============================================
+           GLASS CARD SYSTEM
+           ============================================ */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--border-color);
+            border-radius: var(--card-radius);
+            padding: 28px;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Subtle top gradient border */
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 92, 53, 0.3), rgba(0, 245, 212, 0.2), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(255, 92, 53, 0.15);
+            box-shadow:
+                0 8px 32px rgba(0, 0, 0, 0.12),
+                0 0 0 1px rgba(255, 92, 53, 0.06),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            transform: translateY(-3px);
+        }
+        .glass-card:hover::before { opacity: 1; }
+
+        body.light-mode .glass-card {
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+        body.light-mode .glass-card:hover {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(255, 92, 53, 0.1);
+        }
+
+        /* ============================================
+           SECTION LABELS & TYPOGRAPHY
+           ============================================ */
+        .section-label {
+            font-size: 0.65rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--accent-orange);
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-label::before {
+            content: '';
+            width: 3px;
+            height: 14px;
+            background: var(--accent-orange);
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        .card-subtext {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .pill-label {
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .card-main-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+
+        /* ============================================
+           SEARCH BAR — HERO STYLE
+           ============================================ */
+        .search-container {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 6px;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+        .search-container:focus-within {
+            border-color: rgba(255, 92, 53, 0.3);
+            box-shadow: 0 0 0 4px rgba(255, 92, 53, 0.06), 0 8px 30px rgba(0, 0, 0, 0.12);
+        }
+        body.light-mode .search-container:focus-within {
+            box-shadow: 0 0 0 4px rgba(255, 92, 53, 0.08), 0 8px 30px rgba(0, 0, 0, 0.06);
+        }
+
+        .search-input {
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+            outline: none;
+            width: 100%;
+        }
+        .search-input::placeholder { color: var(--text-secondary); opacity: 0.6; }
+
+        .btn-scan {
+            background: linear-gradient(135deg, var(--accent-orange), #E84D2E);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-scan:hover {
+            box-shadow: 0 6px 20px rgba(255, 92, 53, 0.35);
+            transform: translateY(-1px);
+        }
+        .btn-scan:active { transform: scale(0.97); }
+        .btn-scan::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 200%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+            transition: left 0.7s ease;
+        }
+        .btn-scan:hover::after { left: 100%; }
+
+        /* ============================================
+           BADGE SYSTEM
+           ============================================ */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.2s ease;
+        }
+        .badge-orange {
+            background: rgba(255, 92, 53, 0.12);
+            color: var(--accent-orange);
+            border: 1px solid rgba(255, 92, 53, 0.2);
+        }
+        .badge-cyan {
+            background: var(--text-cyan-dim);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(0, 245, 212, 0.15);
+        }
+        .badge-gray {
+            background: rgba(139, 148, 158, 0.08);
+            color: var(--text-secondary);
+            border: 1px solid rgba(139, 148, 158, 0.12);
+        }
+        .badge-red {
+            background: rgba(255, 62, 62, 0.1);
+            color: #FF3E3E;
+            border: 1px solid rgba(255, 62, 62, 0.2);
+        }
+
+        /* ============================================
+           DATA ROWS & TABLE
+           ============================================ */
+        .pill-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.2s ease;
+        }
+        .pill-row:last-child { border-bottom: none; }
+        .pill-row:hover { background: rgba(255, 92, 53, 0.02); }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .data-table td {
+            padding: 13px 0;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.88rem;
+        }
+        .data-table tr:last-child td { border-bottom: none; }
+        .data-table .lbl {
+            color: var(--text-secondary);
+            font-weight: 500;
+            width: 45%;
+        }
+        .data-table .val {
+            color: var(--text-primary);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+        }
+
+        /* ============================================
+           TERMINAL CONSOLE
+           ============================================ */
+        .terminal {
+            background: #0A0E12;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+            padding: 18px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--accent-cyan);
+            overflow-x: auto;
+            line-height: 1.7;
+            position: relative;
+        }
+        .terminal::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 245, 212, 0.2), transparent);
+        }
+
+        /* ============================================
+           MAP
+           ============================================ */
+        #map {
+            height: 220px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        /* ============================================
+           TAB NAVIGATION
+           ============================================ */
+        .tab-bar {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 4px;
+        }
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.8rem;
+            letter-spacing: 0.04em;
+            padding: 10px 16px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .tab-btn:hover { color: var(--text-primary); }
+        .tab-btn.active {
+            background: var(--accent-orange);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(255, 92, 53, 0.25);
+        }
+
+        /* ============================================
+           THEME TOGGLE
+           ============================================ */
+        .theme-toggle {
+            width: 44px;
+            height: 24px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+        .theme-toggle::after {
+            content: '';
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: var(--accent-orange);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 1px 4px rgba(255, 92, 53, 0.3);
+        }
+        body.light-mode .theme-toggle { background: rgba(0, 0, 0, 0.06); }
+        body.light-mode .theme-toggle::after { transform: translateX(20px); }
+
+        /* ============================================
+           LIVE INDICATOR BEACON
+           ============================================ */
+        .pulse-dot {
+            width: 7px; height: 7px;
+            background: #10B981;
+            border-radius: 50%;
+            display: inline-block;
+            position: relative;
+        }
+        .pulse-dot::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 50%;
+            border: 2px solid #10B981;
+            animation: pulseRing 2s ease-out infinite;
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.8); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        /* ============================================
+           ANIMATIONS
+           ============================================ */
+        .fade-up {
+            opacity: 0;
+            transform: translateY(24px);
+            animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .d1 { animation-delay: 0.08s; }
+        .d2 { animation-delay: 0.16s; }
+        .d3 { animation-delay: 0.24s; }
+        .d4 { animation-delay: 0.32s; }
+        .d5 { animation-delay: 0.4s; }
+
+        @keyframes fadeUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .loading-shimmer {
+            background: linear-gradient(90deg, transparent 25%, rgba(255,92,53,0.06) 50%, transparent 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+
+        /* Floating particles via CSS-only pseudo-elements */
+        .particle-field::before,
+        .particle-field::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .particle-field::before {
+            width: 300px; height: 300px;
+            top: 10%; right: -100px;
+            background: radial-gradient(circle, rgba(255, 92, 53, 0.03) 0%, transparent 70%);
+            animation: float 15s ease-in-out infinite alternate;
+        }
+        .particle-field::after {
+            width: 400px; height: 400px;
+            bottom: 5%; left: -150px;
+            background: radial-gradient(circle, rgba(0, 245, 212, 0.025) 0%, transparent 70%);
+            animation: float 18s ease-in-out infinite alternate-reverse;
+        }
+        @keyframes float {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(30px, -40px) rotate(5deg); }
+        }
+
+        /* Footer scanline effect */
+        .scanline {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent-orange), var(--accent-cyan), transparent);
+            opacity: 0.15;
+        }
+
+        /* Smooth scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 92, 53, 0.2);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 92, 53, 0.35); }
+    </style>
+</head>
+<body class="particle-field">
+
+    <!-- Ambient Background Layers -->
+    <div class="bg-pattern"></div>
+    <div class="grid-overlay"></div>
+
+    <!-- ============================================
+         MAIN APPLICATION SHELL
+         ============================================ -->
+    <div class="relative z-10 max-w-5xl mx-auto px-5 py-8 md:py-14">
+
+        <!-- ============== HEADER ============== -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-5 mb-10 fade-up">
+            <div>
+                <div class="flex items-center gap-3 mb-3 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <!-- Logo icon -->
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--accent-orange)] to-[#E84D2E] flex items-center justify-center shadow-lg shadow-orange-500/20">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                            </svg>
+                        </div>
+                        <span class="text-[var(--text-primary)] font-extrabold text-xl tracking-tight">IP Insight</span>
+                    </div>
+                    <span class="badge badge-orange">v3.0</span>
+                </div>
+                <p class="text-[var(--text-secondary)] text-sm max-w-md leading-relaxed">Network intelligence platform for IP analysis, geolocation mapping, and passive threat reconnaissance.</p>
+            </div>
+
+            <!-- Right side: Status + Theme -->
+            <div class="flex items-center gap-4">
+                <!-- Server status chip -->
+                <div id="serverDiagnostics" class="hidden md:flex items-center gap-3 bg-[var(--bg-card)] backdrop-blur-xl border border-[var(--border-color)] rounded-xl px-4 py-2.5 text-xs font-mono">
+                    <div class="flex items-center gap-2">
+                        <span class="pulse-dot"></span>
+                        <span class="text-[var(--text-secondary)]"><span id="srvHostname" class="text-[var(--text-primary)] font-semibold">...</span></span>
+                    </div>
+                    <div class="w-px h-4 bg-[var(--border-color)]"></div>
+                    <span id="srvOs" class="text-[var(--text-secondary)]">...</span>
+                    <div class="w-px h-4 bg-[var(--border-color)]"></div>
+                    <span id="srvLocation" class="text-[var(--accent-cyan)] font-semibold">...</span>
+                    <span id="srvPython" class="hidden">...</span>
+                </div>
+
+                <!-- Theme toggle -->
+                <button type="button" id="themeToggle" class="theme-toggle" aria-label="Toggle theme"></button>
+            </div>
+        </header>
+
+        <!-- ============== SEARCH BAR ============== -->
+        <div class="mb-10 fade-up d1">
+            <form id="lookupForm" class="search-container flex flex-col md:flex-row gap-2">
+                <div class="flex items-center gap-3 flex-grow px-4 py-1">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0 opacity-50">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    <input
+                        type="text"
+                        id="ipInput"
+                        placeholder="Enter IP address, hostname, or domain (e.g. 8.8.8.8, localhost, google.com)"
+                        class="search-input py-3"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required
+                    >
+                </div>
+                <button type="submit" class="btn-scan px-8 py-3.5 md:min-w-[160px] flex-shrink-0">
+                    <span class="flex items-center justify-center gap-2">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                        </svg>
+                        Analyze
+                    </span>
+                </button>
+            </form>
+            <div class="flex gap-2 mt-3 flex-wrap">
+                <span class="text-[0.68rem] text-[var(--text-secondary)] opacity-60">Try:</span>
+                <button type="button" onclick="document.getElementById('ipInput').value='8.8.8.8'; document.getElementById('lookupForm').requestSubmit();" class="text-[0.68rem] text-[var(--accent-orange)] hover:underline cursor-pointer font-mono opacity-70 hover:opacity-100 transition-opacity bg-transparent border-none">8.8.8.8</button>
+                <button type="button" onclick="document.getElementById('ipInput').value='1.1.1.1'; document.getElementById('lookupForm').requestSubmit();" class="text-[0.68rem] text-[var(--accent-orange)] hover:underline cursor-pointer font-mono opacity-70 hover:opacity-100 transition-opacity bg-transparent border-none">1.1.1.1</button>
+                <button type="button" onclick="document.getElementById('ipInput').value='localhost'; document.getElementById('lookupForm').requestSubmit();" class="text-[0.68rem] text-[var(--accent-orange)] hover:underline cursor-pointer font-mono opacity-70 hover:opacity-100 transition-opacity bg-transparent border-none">localhost</button>
+            </div>
+        </div>
+
+        <!-- ============== TAB NAVIGATION ============== -->
+        <div class="tab-bar mb-8 fade-up d2">
+            <button id="btnTabSummary" class="tab-btn active">
+                <span class="flex items-center justify-center gap-2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                    Analysis
+                </span>
+            </button>
+            <button id="btnTabLibrary" class="tab-btn">
+                <span class="flex items-center justify-center gap-2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    Reference Guide
+                </span>
+            </button>
+        </div>
+
+        <!-- ================= TAB 1: ANALYSIS ================= -->
+        <div id="tabSummaryContent" class="space-y-6">
+
+            <!-- Initial state -->
+            <div id="stateInitial" class="glass-card text-center py-16 fade-up d3">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500/10 to-cyan-500/10 border border-[var(--border-color)] mb-5">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent-orange)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                    </svg>
+                </div>
+                <h2 class="text-xl font-bold text-[var(--text-primary)] mb-2">Ready to Analyze</h2>
+                <p class="text-sm text-[var(--text-secondary)] max-w-md mx-auto leading-relaxed">Enter an IP address, hostname, or domain name above to generate a complete intelligence profile including geolocation, DNS records, and routing analysis.</p>
+            </div>
+
+            <!-- Loading state -->
+            <div id="stateLoading" class="glass-card hidden flex items-center justify-center py-16">
+                <div class="flex flex-col items-center gap-4">
+                    <div class="relative">
+                        <div class="w-12 h-12 rounded-full border-2 border-[var(--border-color)]"></div>
+                        <div class="absolute inset-0 w-12 h-12 rounded-full border-2 border-transparent border-t-[var(--accent-orange)] animate-spin"></div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-sm font-semibold text-[var(--text-primary)] mb-1">Scanning Network Registries</div>
+                        <div class="text-xs text-[var(--text-secondary)]">Querying DNS, geolocation databases, and routing tables...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error state -->
+            <div id="stateError" class="glass-card border-red-500/20 hidden">
+                <div class="flex items-start gap-4">
+                    <div class="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF3E3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-red-400 mb-1">Validation Failed</div>
+                        <div id="errorMessage" class="text-sm text-[var(--text-secondary)] font-mono"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============== RESULTS GRID ============== -->
+            <div id="stateResults" class="hidden space-y-6">
+
+                <!-- Row 1: Three intel cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+                    <!-- Card 1: Target Endpoint -->
+                    <div class="glass-card fade-up d1">
+                        <div class="section-label">Target Endpoint</div>
+                        <div id="resIpAddress" class="card-main-val mb-3"></div>
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <span id="resVersionBadge" class="badge"></span>
+                            <span id="resCategoryBadge" class="badge"></span>
+                        </div>
+                        <div class="space-y-0">
+                            <div class="pill-row">
+                                <span class="pill-label">Network Class</span>
+                                <span id="resIpClass" class="badge badge-cyan"></span>
+                            </div>
+                            <div id="resolvedFromBlock" class="pill-row hidden">
+                                <span class="pill-label">Resolved From</span>
+                                <span id="resResolvedFrom" class="badge badge-orange font-mono"></span>
+                            </div>
+                        </div>
+                        <div class="card-subtext mt-4">Protocol format and routing capability verified.</div>
+                    </div>
+
+                    <!-- Card 2: Routing Flags -->
+                    <div class="glass-card fade-up d2">
+                        <div class="section-label">Routing Scope</div>
+                        <div class="space-y-0">
+                            <div class="pill-row">
+                                <span class="pill-label">Global Routable</span>
+                                <span id="flagGlobal" class="badge"></span>
+                            </div>
+                            <div class="pill-row">
+                                <span class="pill-label">Private (RFC 1918)</span>
+                                <span id="flagPrivate" class="badge"></span>
+                            </div>
+                            <div class="pill-row">
+                                <span class="pill-label">Loopback</span>
+                                <span id="flagLoopback" class="badge"></span>
+                            </div>
+                            <div class="pill-row">
+                                <span class="pill-label">Link-Local</span>
+                                <span id="flagLinkLocal" class="badge"></span>
+                            </div>
+                            <div class="pill-row">
+                                <span class="pill-label">Reserved</span>
+                                <span id="flagReserved" class="badge"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Reverse DNS -->
+                    <div class="glass-card fade-up d3 flex flex-col justify-between">
+                        <div>
+                            <div class="section-label">Reverse DNS</div>
+                            <div class="terminal mt-1">
+                                <span class="text-[#6B7280]">$</span> <span class="text-[#9CA3AF]">host</span> <span id="consoleQueryIp" class="text-[var(--accent-orange)]"></span><br>
+                                <span id="consoleOutput"></span>
+                            </div>
+                        </div>
+                        <div id="dnsSummarySubtext" class="card-subtext mt-4"></div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Geolocation & Map -->
+                <div id="geoBlock" class="grid grid-cols-1 md:grid-cols-2 gap-5 fade-up d4">
+                    <!-- Geolocation Table -->
+                    <div class="glass-card">
+                        <div class="section-label">Registry Intelligence</div>
+                        <table class="data-table">
+                            <tr><td class="lbl">ISP Operator</td><td id="tblIsp" class="val"></td></tr>
+                            <tr><td class="lbl">ASN / Organization</td><td id="tblAsn" class="val" style="color: var(--accent-cyan);"></td></tr>
+                            <tr><td class="lbl">Country</td><td id="tblCountry" class="val"></td></tr>
+                            <tr><td class="lbl">Region & City</td><td id="tblCity" class="val"></td></tr>
+                            <tr><td class="lbl">Postal Code</td><td id="tblZip" class="val"></td></tr>
+                            <tr><td class="lbl">Timezone</td><td id="tblTimezone" class="val"></td></tr>
+                        </table>
+                    </div>
+
+                    <!-- Map -->
+                    <div class="glass-card flex flex-col justify-between">
+                        <div>
+                            <div class="section-label">Coordinates Map</div>
+                            <div id="mapCoordinatesLabel" class="text-xs font-bold text-[var(--accent-cyan)] font-mono mb-3"></div>
+                            <div id="map"></div>
+                        </div>
+                        <div class="card-subtext mt-4">Approximate position based on regional registry data.</div>
+                    </div>
+                </div>
+
+                <!-- Geo Bypass Block (for private IPs) -->
+                <div id="geoBypassBlock" class="space-y-5 hidden fade-up d4">
+                    <div class="glass-card border-orange-500/15">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-orange)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-[var(--accent-orange)] mb-1">Geolocation Unavailable — Local Scope</div>
+                                <div class="card-subtext">This IP belongs to a private, loopback, or reserved network range and has no public registry entry. Displaying your network's public egress gateway instead.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Egress Card -->
+                    <div id="egressBlock" class="glass-card hidden">
+                        <div class="section-label">Public Gateway (Your Network)</div>
+                        <div class="flex flex-col md:flex-row gap-6">
+                            <div class="flex-grow space-y-3">
+                                <div class="card-main-val text-lg"><span id="egressIp"></span></div>
+                                <table class="data-table">
+                                    <tr><td class="lbl">ISP</td><td id="egressIsp" class="val"></td></tr>
+                                    <tr><td class="lbl">Location</td><td id="egressLocation" class="val" style="color: var(--accent-cyan); font-weight: 700;"></td></tr>
+                                </table>
+                            </div>
+                            <div class="w-full md:w-[45%]">
+                                <div class="text-[0.65rem] font-bold text-[var(--accent-cyan)] font-mono mb-2 uppercase tracking-wider">Gateway Location</div>
+                                <div id="egressMap" style="height: 150px; border-radius: 12px; border: 1px solid var(--border-color); overflow: hidden;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Raw Telemetry Expander -->
+                <details class="glass-card fade-up d5 group cursor-pointer">
+                    <summary class="text-xs uppercase font-bold tracking-widest text-[var(--text-secondary)] font-mono select-none outline-none flex items-center gap-2">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform group-open:rotate-90"><polyline points="9 18 15 12 9 6"/></svg>
+                        Raw JSON Telemetry
+                    </summary>
+                    <div class="mt-4">
+                        <pre class="terminal overflow-x-auto text-[0.78rem]"><code id="rawTelemetry"></code></pre>
+                    </div>
+                </details>
+            </div>
+        </div>
+
+        <!-- ================= TAB 2: REFERENCE ================= -->
+        <div id="tabLibraryContent" class="hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="glass-card fade-up d1">
+                <div class="section-label">Network Standards</div>
+                <h4 class="text-[var(--text-primary)] text-lg font-bold mb-3">IETF Routing Blocks</h4>
+                <p class="card-subtext mb-4">Understanding address block allocations is essential for network traffic analysis:</p>
+                <ul class="text-sm space-y-3 text-[var(--text-secondary)] list-none pl-0">
+                    <li class="flex gap-2"><span class="text-[var(--accent-orange)] mt-1 flex-shrink-0">▸</span><span><b class="text-[var(--text-primary)]">RFC 1918 — Private Address Spaces</b><br>Reserved for internal networks. Routers drop this traffic at public transit boundaries (<code class="text-[var(--accent-cyan)] text-xs">10.0.0.0/8</code>, <code class="text-[var(--accent-cyan)] text-xs">192.168.0.0/16</code>).</span></li>
+                    <li class="flex gap-2"><span class="text-[var(--accent-orange)] mt-1 flex-shrink-0">▸</span><span><b class="text-[var(--text-primary)]">Loopback (127.0.0.0/8)</b><br>Self-referencing interface. Packets never leave the software stack of the device.</span></li>
+                    <li class="flex gap-2"><span class="text-[var(--accent-orange)] mt-1 flex-shrink-0">▸</span><span><b class="text-[var(--text-primary)]">Link-Local (169.254.0.0/16)</b><br>Auto-assigned when DHCP negotiation fails. Used for zero-configuration networking.</span></li>
+                </ul>
+            </div>
+
+            <div class="glass-card fade-up d2">
+                <div class="section-label">Threat Analysis</div>
+                <h4 class="text-[var(--text-primary)] text-lg font-bold mb-3">Passive Reconnaissance</h4>
+                <p class="card-subtext mb-4">Security analysts use passive techniques to audit network indicators without alerting targets:</p>
+                <ul class="text-sm space-y-3 text-[var(--text-secondary)] list-none pl-0">
+                    <li class="flex gap-2"><span class="text-[var(--accent-cyan)] mt-1 flex-shrink-0">▸</span><span><b class="text-[var(--text-primary)]">ASN Analysis</b><br>Autonomous System Numbers link IP blocks to specific operators. Hosting ASNs (AWS, DigitalOcean) often indicate automated traffic.</span></li>
+                    <li class="flex gap-2"><span class="text-[var(--accent-cyan)] mt-1 flex-shrink-0">▸</span><span><b class="text-[var(--text-primary)]">PTR Record Validation</b><br>Compares forward and reverse DNS lookups. Mismatched records suggest spoofed domains or misconfigured servers.</span></li>
+                    <li class="flex gap-2"><span class="text-[var(--accent-cyan)] mt-1 flex-shrink-0">▸</span><span><b class="text-[var(--text-primary)]">100% Passive Collection</b><br>DNS and geolocation queries require no active probes. This minimizes detection risk and avoids firewall alerts.</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-16 space-y-4">
+            <div class="scanline"></div>
+            <div class="flex items-center justify-between text-[0.68rem] text-[var(--text-secondary)] font-mono opacity-50">
+                <span>IP Insight — Network Intelligence Tool</span>
+                <span>Built for cybersecurity education</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ============================================
+         SCRIPTS
+         ============================================ -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+        // ========== DOM REFERENCES ==========
+        const lookupForm = document.getElementById('lookupForm');
+        const ipInput = document.getElementById('ipInput');
+        const tabSummaryBtn = document.getElementById('btnTabSummary');
+        const tabLibraryBtn = document.getElementById('btnTabLibrary');
+        const tabSummaryContent = document.getElementById('tabSummaryContent');
+        const tabLibraryContent = document.getElementById('tabLibraryContent');
+        const stateInitial = document.getElementById('stateInitial');
+        const stateLoading = document.getElementById('stateLoading');
+        const stateError = document.getElementById('stateError');
+        const stateResults = document.getElementById('stateResults');
+        const errorMessage = document.getElementById('errorMessage');
+        const resIpAddress = document.getElementById('resIpAddress');
+        const resVersionBadge = document.getElementById('resVersionBadge');
+        const resCategoryBadge = document.getElementById('resCategoryBadge');
+        const resIpClass = document.getElementById('resIpClass');
+        const flagGlobal = document.getElementById('flagGlobal');
+        const flagPrivate = document.getElementById('flagPrivate');
+        const flagLoopback = document.getElementById('flagLoopback');
+        const flagLinkLocal = document.getElementById('flagLinkLocal');
+        const flagReserved = document.getElementById('flagReserved');
+        const consoleQueryIp = document.getElementById('consoleQueryIp');
+        const consoleOutput = document.getElementById('consoleOutput');
+        const dnsSummarySubtext = document.getElementById('dnsSummarySubtext');
+        const geoBlock = document.getElementById('geoBlock');
+        const geoBypassBlock = document.getElementById('geoBypassBlock');
+        const tblIsp = document.getElementById('tblIsp');
+        const tblAsn = document.getElementById('tblAsn');
+        const tblCountry = document.getElementById('tblCountry');
+        const tblCity = document.getElementById('tblCity');
+        const tblZip = document.getElementById('tblZip');
+        const tblTimezone = document.getElementById('tblTimezone');
+        const mapCoordinatesLabel = document.getElementById('mapCoordinatesLabel');
+        const rawTelemetry = document.getElementById('rawTelemetry');
+
+        let leafletMap = null;
+        let leafletEgressMap = null;
+        let lastTelemetryData = null;
+
+        // ========== THEME SYSTEM ==========
+        const themeToggle = document.getElementById('themeToggle');
+
+        (function initTheme() {
+            if (localStorage.getItem('theme') === 'light') {
+                document.body.classList.add('light-mode');
+            }
+        })();
+
+        themeToggle.addEventListener('click', () => {
+            const isLight = document.body.classList.toggle('light-mode');
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+            if (lastTelemetryData) renderTelemetry(lastTelemetryData);
+        });
+
+        // ========== TAB NAVIGATION ==========
+        tabSummaryBtn.addEventListener('click', () => {
+            tabSummaryBtn.classList.add('active');
+            tabLibraryBtn.classList.remove('active');
+            tabSummaryContent.classList.remove('hidden');
+            tabLibraryContent.classList.add('hidden');
+        });
+        tabLibraryBtn.addEventListener('click', () => {
+            tabLibraryBtn.classList.add('active');
+            tabSummaryBtn.classList.remove('active');
+            tabLibraryContent.classList.remove('hidden');
+            tabSummaryContent.classList.add('hidden');
+        });
+
+        // ========== SERVER DIAGNOSTICS ==========
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch('/api/server-info');
+                const data = await response.json();
+                document.getElementById('srvHostname').textContent = data.hostname;
+                document.getElementById('srvOs').textContent = data.os;
+                document.getElementById('srvPython').textContent = data.python_version;
+                const geo = data.geolocation;
+                document.getElementById('srvLocation').textContent = `${geo.city}, ${geo.country}`;
+            } catch (err) {
+                document.getElementById('srvHostname').textContent = 'Offline';
+                document.getElementById('srvOs').textContent = '—';
+                document.getElementById('srvLocation').textContent = '—';
+            }
+        });
+
+        // ========== FORM SUBMISSION ==========
+        lookupForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const ip = ipInput.value.trim();
+            if (!ip) return;
+
+            tabSummaryBtn.click();
+            stateInitial.classList.add('hidden');
+            stateResults.classList.add('hidden');
+            stateError.classList.add('hidden');
+            stateLoading.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/api/lookup?ip=${encodeURIComponent(ip)}`);
+                const data = await response.json();
+                stateLoading.classList.add('hidden');
+
+                if (!response.ok || data.is_valid === false) {
+                    errorMessage.textContent = data.error || 'Failed to analyze IP address.';
+                    stateError.classList.remove('hidden');
+                    return;
+                }
+
+                lastTelemetryData = data;
+                renderTelemetry(data);
+                stateResults.classList.remove('hidden');
+            } catch (err) {
+                stateLoading.classList.add('hidden');
+                errorMessage.textContent = `Network error: ${err.message}`;
+                stateError.classList.remove('hidden');
+            }
+        });
+
+        // ========== RENDER TELEMETRY ==========
+        function renderTelemetry(data) {
+            resIpAddress.textContent = data.ip_address;
+            resVersionBadge.textContent = data.version;
+            resVersionBadge.className = 'badge badge-cyan';
+            resCategoryBadge.textContent = data.category;
+            resCategoryBadge.className = data.category === 'Public' ? 'badge badge-orange' : 'badge badge-cyan';
+            resIpClass.textContent = data.ip_class;
+
+            const resolvedBlock = document.getElementById('resolvedFromBlock');
+            if (data.resolved_from) {
+                document.getElementById('resResolvedFrom').textContent = data.resolved_from;
+                resolvedBlock.classList.remove('hidden');
+            } else {
+                resolvedBlock.classList.add('hidden');
+            }
+
+            setBadgeState(flagGlobal, data.is_global, 'badge-orange', 'badge-gray');
+            setBadgeState(flagPrivate, data.is_private, 'badge-cyan', 'badge-gray');
+            setBadgeState(flagLoopback, data.is_loopback, 'badge-cyan', 'badge-gray');
+            setBadgeState(flagLinkLocal, data.is_link_local, 'badge-cyan', 'badge-gray');
+            setBadgeState(flagReserved, data.is_reserved, 'badge-cyan', 'badge-gray');
+
+            consoleQueryIp.textContent = data.ip_address;
+            if (data.dns_record.success) {
+                consoleOutput.innerHTML = `<span style="color:#4ade80">[+] PTR found</span>\n<span style="color:#6B7280">hostname:</span> <b style="color:var(--accent-cyan)">${data.dns_record.hostname}</b>`;
+                dnsSummarySubtext.textContent = 'Reverse DNS resolved successfully. Domain maps to this endpoint.';
+            } else {
+                consoleOutput.innerHTML = `<span style="color:#fb7185">[-] No PTR record</span>\n<span style="color:#6B7280">error:</span> ${data.dns_record.error_type}`;
+                dnsSummarySubtext.textContent = 'No reverse DNS configuration detected for this address.';
+            }
+
+            if (!data.is_global) {
+                geoBlock.classList.add('hidden');
+                geoBypassBlock.classList.remove('hidden');
+                const egressBlock = document.getElementById('egressBlock');
+                if (data.public_egress && data.public_egress.public_ip) {
+                    const egress = data.public_egress;
+                    document.getElementById('egressIp').textContent = egress.public_ip;
+                    document.getElementById('egressIsp').textContent = egress.isp;
+                    document.getElementById('egressLocation').textContent = `${egress.city}, ${egress.country}`;
+                    egressBlock.classList.remove('hidden');
+                    if (egress.latitude != null && egress.longitude != null) {
+                        setTimeout(() => initializeEgressMap(egress.latitude, egress.longitude), 80);
+                    }
+                } else {
+                    egressBlock.classList.add('hidden');
+                }
+            } else {
+                geoBypassBlock.classList.add('hidden');
+                document.getElementById('egressBlock').classList.add('hidden');
+                geoBlock.classList.remove('hidden');
+                const geo = data.geolocation;
+                if (!geo || geo.success === false) {
+                    tblIsp.textContent = '—'; tblAsn.textContent = '—';
+                    tblCountry.textContent = '—'; tblCity.textContent = '—';
+                    tblZip.textContent = '—'; tblTimezone.textContent = '—';
+                    mapCoordinatesLabel.textContent = 'UNAVAILABLE';
+                    if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+                    document.getElementById('map').innerHTML = '<div class="flex items-center justify-center h-full text-sm text-[var(--text-secondary)]">No data</div>';
+                } else {
+                    tblIsp.textContent = geo.isp;
+                    tblAsn.textContent = geo.asn;
+                    tblCountry.textContent = `${geo.country} (${geo.country_code})`;
+                    tblCity.textContent = `${geo.city}, ${geo.region}`;
+                    tblZip.textContent = geo.zip || '—';
+                    tblTimezone.textContent = geo.timezone;
+                    if (geo.latitude != null && geo.longitude != null) {
+                        mapCoordinatesLabel.textContent = `${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)}`;
+                        setTimeout(() => initializeMap(geo.latitude, geo.longitude), 80);
+                    } else {
+                        mapCoordinatesLabel.textContent = 'COORDINATES MISSING';
+                        if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+                        document.getElementById('map').innerHTML = '<div class="flex items-center justify-center h-full text-sm text-[var(--text-secondary)]">—</div>';
+                    }
+                }
+            }
+            rawTelemetry.textContent = JSON.stringify(data, null, 2);
+        }
+
+        function setBadgeState(el, isActive, activeClass, inactiveClass) {
+            el.textContent = isActive ? 'YES' : 'NO';
+            el.className = `badge ${isActive ? activeClass : inactiveClass} min-w-[42px] text-center`;
+        }
+
+        // ========== MAP HELPERS ==========
+        function getTileUrl() {
+            return document.body.classList.contains('light-mode')
+                ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+                : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+        }
+
+        function createMarker() {
+            return L.divIcon({
+                className: '',
+                html: `<div style="position:relative">
+                    <div style="width:14px;height:14px;background:var(--accent-orange);border-radius:50%;border:2.5px solid white;box-shadow:0 0 12px var(--accent-orange);"></div>
+                    <div style="position:absolute;inset:-6px;border:2px solid var(--accent-orange);border-radius:50%;opacity:0.3;animation:pulseRing 2s ease-out infinite;"></div>
+                </div>`,
+                iconSize: [14, 14], iconAnchor: [7, 7]
+            });
+        }
+
+        function initializeMap(lat, lon) {
+            const c = document.getElementById('map');
+            if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+            c.innerHTML = '';
+            leafletMap = L.map('map', { center: [lat, lon], zoom: 11, zoomControl: false, attributionControl: false });
+            L.tileLayer(getTileUrl(), { maxZoom: 19 }).addTo(leafletMap);
+            L.marker([lat, lon], { icon: createMarker() }).addTo(leafletMap);
+        }
+
+        function initializeEgressMap(lat, lon) {
+            const c = document.getElementById('egressMap');
+            if (leafletEgressMap) { leafletEgressMap.remove(); leafletEgressMap = null; }
+            c.innerHTML = '';
+            leafletEgressMap = L.map('egressMap', { center: [lat, lon], zoom: 11, zoomControl: false, attributionControl: false });
+            L.tileLayer(getTileUrl(), { maxZoom: 19 }).addTo(leafletEgressMap);
+            L.marker([lat, lon], { icon: createMarker() }).addTo(leafletEgressMap);
+        }
+    </script>
+</body>
+</html>
